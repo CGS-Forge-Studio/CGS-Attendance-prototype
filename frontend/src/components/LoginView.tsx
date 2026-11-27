@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { User, LogIn } from 'lucide-react';
+import { Sparkles, ArrowRight, Users, TrendingUp, Check } from 'lucide-react';
 import { ClassDetails } from '../types/attendance';
 
 interface LoginViewProps {
@@ -11,48 +11,78 @@ interface LoginViewProps {
 
 export const LoginView: React.FC<LoginViewProps> = ({ classDetails, onLogin }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 via-white to-purple-50 flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-purple-100 transition-all">
-        {/* Card Header */}
-        <div className="bg-purple-600 p-8 text-center text-white relative">
-          <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center mx-auto mb-4 backdrop-blur-sm shadow-inner">
-            <User size={32} className="text-white" />
+    <div className="min-h-screen bg-light-surface text-light-on-surface flex items-center justify-center px-page-margin-mobile py-gutter-2xl">
+      <div className="max-w-md w-full flex flex-col gap-gutter-lg">
+        {/* Top Brand Pill */}
+        <div className="flex items-center justify-between">
+          <div className="inline-flex items-center gap-gutter-sm rounded-full bg-brand-charcoal text-on-brand-charcoal px-gutter-lg py-gutter-sm">
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-lavender text-on-brand-lavender">
+              <Sparkles size={13} />
+            </span>
+            <span className="font-headline text-sm font-semibold tracking-tight">CGS Attendance</span>
           </div>
-          <h1 className="text-2xl font-bold tracking-wide">CGS ATTENDANCE</h1>
-          <p className="text-purple-200 mt-2 font-medium">
-            {classDetails.teacherName ? `Teacher: ${classDetails.teacherName}` : 'Teacher Portal'}
-          </p>
+          <span className="font-mono text-xs bg-brand-stone text-on-brand-stone px-gutter-md py-gutter-xs rounded-full">
+            Teacher Portal
+          </span>
         </div>
 
-        {/* Card Body */}
-        <div className="p-8">
-          <div className="bg-purple-50 rounded-2xl p-6 mb-8 border border-purple-100">
-            <h2 className="text-4xl font-bold text-center text-purple-900 mb-6 tracking-tight">
-              {classDetails.name} - {classDetails.section}
-            </h2>
+        {/* Featured Lavender Class Card */}
+        <div className="rounded-2xl bg-brand-lavender text-on-brand-lavender p-gutter-xl flex flex-col gap-gutter-lg">
+          <div className="flex items-center justify-between gap-gutter-md">
+            <span className="text-xs font-semibold bg-light-surface-container-lowest text-light-on-surface px-gutter-md py-gutter-xs rounded-full">
+              Assigned Class
+            </span>
+            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-brand-charcoal text-on-brand-charcoal">
+              <Check size={14} />
+            </span>
+          </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white rounded-xl p-4 text-center shadow-sm border border-purple-50">
-                <p className="text-xs text-gray-500 uppercase font-semibold mb-1 tracking-wider">Strength</p>
-                <p className="text-2xl font-bold text-purple-700">{classDetails.strength}</p>
+          <div className="flex flex-col gap-gutter-xs">
+            <h1 className="font-headline text-[36px] leading-[42px] tracking-[-0.5px] font-semibold tabular-nums">
+              Class {classDetails.name}-{classDetails.section}
+            </h1>
+            <p className="font-body text-sm opacity-90">
+              {classDetails.teacherName
+                ? `Class teacher: ${classDetails.teacherName}`
+                : 'Daily digital attendance register'}
+            </p>
+          </div>
+        </div>
+
+        {/* Warm Stone Metrics Card */}
+        <div className="rounded-2xl bg-brand-stone text-on-brand-stone p-gutter-xl flex flex-col gap-gutter-lg">
+          <div className="grid grid-cols-2 gap-gutter-md">
+            <div className="rounded-xl bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-xs">
+              <div className="flex items-center justify-between text-light-on-surface-variant">
+                <span className="text-xs font-semibold">Strength</span>
+                <Users size={15} className="text-light-primary" />
               </div>
-              <div className="bg-white rounded-xl p-4 text-center shadow-sm border border-purple-50">
-                <p className="text-xs text-gray-500 uppercase font-semibold mb-1 tracking-wider">Avg. Present</p>
-                <p className="text-2xl font-bold text-purple-700">{classDetails.avgAttendance}</p>
+              <span className="font-headline text-[32px] leading-[38px] tracking-[-0.5px] font-semibold tabular-nums text-light-on-surface">
+                {classDetails.strength}
+              </span>
+            </div>
+
+            <div className="rounded-xl bg-light-surface-container-lowest p-gutter-lg flex flex-col gap-gutter-xs">
+              <div className="flex items-center justify-between text-light-on-surface-variant">
+                <span className="text-xs font-semibold">Avg. present</span>
+                <TrendingUp size={15} className="text-success" />
               </div>
+              <span className="font-headline text-[32px] leading-[38px] tracking-[-0.5px] font-semibold tabular-nums text-light-on-surface">
+                {classDetails.avgAttendance}
+              </span>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onLogin}
-            className="w-full bg-purple-900 text-white rounded-2xl py-4 font-semibold text-lg hover:bg-purple-800 active:scale-[0.99] transition-all flex items-center justify-center gap-2 shadow-md hover:shadow-lg"
+            className="w-full rounded-full bg-brand-charcoal text-on-brand-charcoal px-gutter-xl py-gutter-lg font-label text-sm font-semibold flex items-center justify-center gap-gutter-sm transition-colors duration-state-change hover:bg-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
           >
-            <LogIn size={20} />
-            Login to Dashboard
+            <span>Open attendance register</span>
+            <ArrowRight size={18} />
           </button>
         </div>
       </div>
     </div>
   );
 };
-

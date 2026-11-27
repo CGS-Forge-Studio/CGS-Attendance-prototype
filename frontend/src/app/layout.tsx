@@ -19,10 +19,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className="bg-[#F4F2F7] min-h-screen text-gray-900 selection:bg-purple-200">
+      <head>
+        <link
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="bg-light-surface min-h-screen text-light-on-surface font-body antialiased selection:bg-brand-lavender selection:text-on-brand-lavender">
         {children}
       </body>
     </html>
   );
 }
-

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, Bell, BarChart3, Clock, RotateCcw, X } from 'lucide-react';
+import { BarChart3, Clock, RotateCcw, X, Calendar } from 'lucide-react';
 import { SimulatedTime } from '../types/attendance';
 
 interface DashboardHeaderProps {
@@ -11,7 +11,6 @@ interface DashboardHeaderProps {
   onSelectDate: (dateStr: string) => void;
   isDayPending: (dateStr: string) => boolean;
   formatDate: (date: Date) => string;
-  // Time Control Props
   simulatedTime?: SimulatedTime;
   isPastCutoff?: boolean;
   isSimulationActive?: boolean;
@@ -34,7 +33,6 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const [isTimeDropdownOpen, setIsTimeDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on click outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -53,88 +51,75 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const formattedTime = `${String(simulatedTime.hours).padStart(2, '0')}:${String(simulatedTime.minutes).padStart(2, '0')}`;
 
   return (
-    <header className="bg-white px-6 pt-10 pb-4 rounded-b-3xl shadow-sm sticky top-0 z-30 border-b border-purple-100">
-      <div className="flex justify-between items-center mb-6 max-w-2xl mx-auto">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center shadow-sm">
-            <span className="text-white font-extrabold text-xs tracking-wider">CGS</span>
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-gray-900 tracking-tight">11 - C Overview</h1>
-            <p className="text-xs text-purple-600 font-medium">Daily Attendance Tracker</p>
-          </div>
+    <header className="flex flex-col gap-gutter-lg">
+      {/* Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h1 className="font-headline text-[28px] leading-[34px] lg:text-[36px] lg:leading-[42px] tracking-[-0.4px] lg:tracking-[-0.5px] font-semibold text-light-on-surface">
+            Class 11-C attendance
+          </h1>
+          <p className="font-body text-sm text-light-on-surface-variant">
+            Daily roll call and 09:45 AM cutoff tracker
+          </p>
         </div>
 
-        {/* Action Buttons: Search, Notifications, & Time Controller */}
-        <div className="flex items-center gap-1.5 text-gray-400 relative" ref={dropdownRef}>
-          <button 
-            aria-label="Search" 
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500 hover:text-purple-600"
-          >
-            <Search size={21} />
-          </button>
-
-          <button 
-            aria-label="Notifications" 
-            className="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-500 hover:text-purple-600 relative"
-          >
-            <Bell size={21} />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-purple-600 rounded-full"></span>
-          </button>
-
-          {/* Performance & Analytics Link */}
+        {/* Action Pills & Time Controller */}
+        <div className="flex items-center gap-gutter-sm relative" ref={dropdownRef}>
           <Link
             href="/analytics"
-            aria-label="Attendance Analytics"
-            className="p-2 hover:bg-purple-50 rounded-full transition-colors text-gray-500 hover:text-purple-700 relative"
+            className="inline-flex items-center gap-gutter-xs rounded-full bg-brand-stone text-on-brand-stone px-gutter-lg py-gutter-sm text-xs font-semibold transition-colors duration-state-change hover:bg-light-surface-container-high"
             title="Attendance Performance & Analytics"
           >
-            <BarChart3 size={21} />
+            <BarChart3 size={15} className="text-light-primary" />
+            <span className="hidden sm:inline">Analytics</span>
           </Link>
 
-          {/* Time Controller Button */}
           <button
+            type="button"
             onClick={() => setIsTimeDropdownOpen((prev) => !prev)}
             aria-label="Time Controller"
-            className={`p-2 rounded-full transition-all relative ${
+            className={`inline-flex items-center gap-gutter-sm rounded-full px-gutter-lg py-gutter-sm text-xs font-semibold transition-colors duration-state-change ${
               isTimeDropdownOpen
-                ? 'bg-purple-100 text-purple-700'
-                : 'hover:bg-gray-100 text-gray-500 hover:text-purple-600'
+                ? 'bg-brand-lavender text-on-brand-lavender'
+                : 'bg-brand-charcoal text-on-brand-charcoal hover:bg-light-primary'
             }`}
             title={`Time: ${formattedTime} (${isPastCutoff ? 'Locked' : 'Open'})`}
           >
-            <Clock size={21} />
-            {/* Status Indicator Dot */}
+            <Clock size={14} />
+            <span className="font-mono tabular-nums">{formattedTime}</span>
             <span
-              className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-white ${
+              className={`w-2 h-2 rounded-full ${
                 isSimulationActive
-                  ? 'bg-amber-500'
+                  ? 'bg-warning'
                   : isPastCutoff
-                  ? 'bg-red-500'
-                  : 'bg-green-500'
+                  ? 'bg-brand-coral'
+                  : 'bg-success'
               }`}
-            ></span>
+            />
           </button>
 
-          {/* Time Controller Popover Dropdown */}
+          {/* Time Controller Popover */}
           {isTimeDropdownOpen && (
-            <div className="absolute right-0 top-12 z-50 w-72 bg-white rounded-2xl shadow-xl border border-purple-100 p-4 animate-in fade-in zoom-in-95 duration-150">
-              <div className="flex items-center justify-between mb-3 border-b border-gray-100 pb-2">
-                <div className="flex items-center gap-1.5">
-                  <Clock size={16} className="text-purple-600" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-gray-700">Time Control</span>
+            <div className="absolute right-0 top-12 z-50 w-72 bg-light-surface-container-lowest rounded-xl shadow-ambient border border-light-outline-variant/40 p-gutter-lg">
+              <div className="flex items-center justify-between mb-gutter-md pb-gutter-sm border-b border-light-outline-variant/30">
+                <div className="flex items-center gap-gutter-xs">
+                  <Clock size={15} className="text-light-primary" />
+                  <span className="text-xs font-semibold text-light-on-surface">Time control</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-gutter-sm">
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      isPastCutoff ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
+                    className={`text-[11px] font-semibold px-gutter-sm py-0.5 rounded-full ${
+                      isPastCutoff
+                        ? 'bg-brand-coral text-on-brand-coral'
+                        : 'bg-success text-on-success'
                     }`}
                   >
-                    {isPastCutoff ? 'LOCKED (>09:45)' : 'OPEN (<09:45)'}
+                    {isPastCutoff ? 'Locked' : 'Open'}
                   </span>
                   <button
+                    type="button"
                     onClick={() => setIsTimeDropdownOpen(false)}
-                    className="text-gray-400 hover:text-gray-600 p-0.5"
+                    className="text-light-on-surface-variant hover:text-light-on-surface p-0.5 rounded-full"
                     aria-label="Close"
                   >
                     <X size={14} />
@@ -142,67 +127,64 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 </div>
               </div>
 
-              {/* Current Active Time Display */}
-              <div className="bg-purple-50 p-2.5 rounded-xl mb-3 flex items-center justify-between border border-purple-100">
-                <span className="text-xs text-gray-500 font-medium">Active Time:</span>
-                <span className="text-sm font-mono font-bold text-purple-900">{formattedTime}</span>
+              <div className="bg-brand-stone p-gutter-md rounded-DEFAULT mb-gutter-md flex items-center justify-between">
+                <span className="text-xs text-light-on-surface-variant font-medium">Active time</span>
+                <span className="text-sm font-mono font-semibold tabular-nums text-light-on-surface">
+                  {formattedTime}
+                </span>
               </div>
 
-              {/* Quick Actions */}
-              <div className="flex gap-1.5 mb-2.5">
+              <div className="grid grid-cols-3 gap-gutter-xs mb-gutter-sm">
                 <button
-                  onClick={() => {
-                    onResetToLive?.();
-                  }}
-                  className={`flex-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 ${
+                  type="button"
+                  onClick={() => onResetToLive?.()}
+                  className={`py-gutter-sm px-gutter-xs rounded-full text-xs font-semibold transition-colors duration-state-change flex items-center justify-center gap-1 ${
                     !isSimulationActive
-                      ? 'bg-purple-900 text-white shadow-sm'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-brand-charcoal text-on-brand-charcoal'
+                      : 'bg-brand-stone text-on-brand-stone hover:bg-light-surface-container-high'
                   }`}
-                  title="Use real-world clock"
                 >
                   <RotateCcw size={11} /> Live
                 </button>
                 <button
-                  onClick={() => {
-                    onSetTime?.({ hours: 9, minutes: 30 });
-                  }}
-                  className={`flex-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
+                  type="button"
+                  onClick={() => onSetTime?.({ hours: 9, minutes: 30 })}
+                  className={`py-gutter-sm px-gutter-xs rounded-full text-xs font-semibold transition-colors duration-state-change tabular-nums ${
                     isSimulationActive && !isPastCutoff
-                      ? 'bg-purple-600 text-white shadow-purple-200'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-brand-lavender text-on-brand-lavender'
+                      : 'bg-brand-stone text-on-brand-stone hover:bg-light-surface-container-high'
                   }`}
-                  title="Simulate 9:30 AM (Open)"
                 >
-                  09:30 AM
+                  09:30
                 </button>
                 <button
-                  onClick={() => {
-                    onSetTime?.({ hours: 10, minutes: 0 });
-                  }}
-                  className={`flex-1 py-2 px-1.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
+                  type="button"
+                  onClick={() => onSetTime?.({ hours: 10, minutes: 0 })}
+                  className={`py-gutter-sm px-gutter-xs rounded-full text-xs font-semibold transition-colors duration-state-change tabular-nums ${
                     isSimulationActive && isPastCutoff
-                      ? 'bg-red-600 text-white shadow-red-200'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      ? 'bg-brand-coral text-on-brand-coral'
+                      : 'bg-brand-stone text-on-brand-stone hover:bg-light-surface-container-high'
                   }`}
-                  title="Simulate 10:00 AM (Locked)"
                 >
-                  10:00 AM
+                  10:00
                 </button>
               </div>
 
-              <p className="text-[10px] text-gray-400 leading-tight">
+              <p className="text-[11px] text-light-on-surface-variant leading-snug">
                 {!isSimulationActive
-                  ? 'Currently synced with live clock. Switch to 10:00 AM to test the 09:45 AM deadline lock.'
-                  : 'Simulation active. Click "Live" to revert to real-world clock.'}
+                  ? 'Synced with live clock. Switch to 10:00 to test the 09:45 AM lock.'
+                  : 'Simulation active. Click Live to revert to real-world time.'}
               </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* Date Selector */}
-      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide max-w-2xl mx-auto">
+      {/* High-Contrast Charcoal Week Strip */}
+      <nav
+        aria-label="Working days"
+        className="rounded-xl bg-brand-charcoal text-on-brand-charcoal p-gutter-sm flex sm:grid sm:grid-cols-7 gap-gutter-xs overflow-x-auto scrollbar-hide"
+      >
         {availableDates.map((date) => {
           const dateStr = formatDate(date);
           const isSelected = selectedDateStr === dateStr;
@@ -211,30 +193,36 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           return (
             <button
               key={dateStr}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectDate(dateStr)}
-              className={`relative flex flex-col items-center min-w-[76px] py-3 px-3 rounded-2xl transition-all cursor-pointer select-none ${
+              className={`relative flex flex-col items-center justify-center min-w-[56px] flex-1 py-gutter-sm px-gutter-sm rounded-DEFAULT transition-colors duration-state-change select-none ${
                 isSelected
-                  ? 'bg-purple-600 text-white shadow-md shadow-purple-200 scale-[1.02]'
-                  : 'bg-gray-50 text-gray-500 hover:bg-purple-50 hover:text-purple-700'
+                  ? 'bg-brand-lavender text-on-brand-lavender'
+                  : 'text-on-brand-charcoal hover:bg-light-surface-container-highest hover:text-light-on-surface'
               }`}
             >
-              <span className={`text-[11px] font-semibold mb-1 uppercase tracking-wider ${isSelected ? 'text-purple-100' : 'text-gray-400'}`}>
+              <span
+                className={`text-[11px] font-medium ${
+                  isSelected ? 'opacity-100' : 'opacity-70'
+                }`}
+              >
                 {date.toLocaleDateString('en-US', { weekday: 'short' })}
               </span>
-              <span className={`text-xl font-bold ${isSelected ? 'text-white' : 'text-gray-900'}`}>
+              <span className="font-headline text-base font-semibold tabular-nums mt-0.5">
                 {date.getDate()}
               </span>
 
               {pending && (
-                <span className="absolute top-2 right-2 flex h-2.5 w-2.5" title="Attendance pending">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500 border-2 border-white"></span>
-                </span>
+                <span
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-coral"
+                  title="Attendance pending"
+                />
               )}
             </button>
           );
         })}
-      </div>
+      </nav>
     </header>
   );
 };

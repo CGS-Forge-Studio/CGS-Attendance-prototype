@@ -2,16 +2,16 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { 
-  ArrowLeft, 
-  TrendingUp, 
-  Award, 
-  CalendarCheck, 
-  Users, 
-  AlertCircle, 
+import {
+  ArrowLeft,
+  TrendingUp,
+  Award,
+  CalendarCheck,
+  Users,
+  AlertCircle,
   RefreshCw,
-  BarChart2
 } from 'lucide-react';
+import { AppShell } from '../../components/AppShell';
 import { apiService, ClassAnalytics } from '../../services/api';
 
 export default function AnalyticsPage() {
@@ -55,226 +55,231 @@ export default function AnalyticsPage() {
   const getRateBadge = (rate: number) => {
     if (rate >= 90) {
       return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 border border-green-200">
+        <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full text-xs font-semibold tabular-nums bg-success text-on-success">
           {rate}%
         </span>
       );
     }
     if (rate >= 75) {
       return (
-        <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+        <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full text-xs font-semibold tabular-nums bg-warning text-on-warning">
           {rate}%
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 border border-red-200">
+      <span className="inline-flex items-center px-gutter-md py-gutter-xs rounded-full text-xs font-semibold tabular-nums bg-brand-coral text-on-brand-coral">
         {rate}%
       </span>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F2F7] pb-16">
-      {/* Header Bar */}
-      <header className="bg-white px-6 pt-10 pb-6 rounded-b-3xl shadow-sm border-b border-purple-100 sticky top-0 z-30">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="p-2 hover:bg-purple-50 rounded-xl transition-colors text-purple-700 hover:text-purple-900 flex items-center gap-1.5 text-sm font-semibold"
-            >
-              <ArrowLeft size={18} />
-              <span className="hidden sm:inline">Back to Attendance</span>
-            </Link>
-          </div>
+    <AppShell activeNav="analytics">
+      {/* Top Bar */}
+      <header className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-gutter-xs">
+          <h1 className="font-headline text-[28px] leading-[34px] lg:text-[36px] lg:leading-[42px] tracking-[-0.4px] lg:tracking-[-0.5px] font-semibold text-light-on-surface">
+            Class 11-C analytics
+          </h1>
+          <p className="font-body text-sm text-light-on-surface-variant">
+            Turnout trends and recorded session history
+          </p>
+        </div>
 
-          <div className="text-center">
-            <h1 className="text-xl font-bold text-gray-900 tracking-tight flex items-center justify-center gap-2">
-              <BarChart2 size={20} className="text-purple-600" />
-              Class 11-C Analytics
-            </h1>
-            <p className="text-xs text-purple-600 font-medium">Turnout & Performance Metrics</p>
-          </div>
+        <div className="flex items-center gap-gutter-sm">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-gutter-xs rounded-full bg-brand-stone text-on-brand-stone px-gutter-lg py-gutter-sm text-xs font-semibold hover:bg-light-surface-container-high transition-colors duration-state-change"
+          >
+            <ArrowLeft size={14} />
+            <span>Back to register</span>
+          </Link>
 
-          <div>
-            <button
-              onClick={fetchAnalytics}
-              disabled={loading}
-              className="p-2 text-gray-500 hover:text-purple-700 hover:bg-purple-50 rounded-xl transition-all disabled:opacity-50"
-              title="Refresh Analytics"
-            >
-              <RefreshCw size={18} className={loading ? 'animate-spin text-purple-600' : ''} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={fetchAnalytics}
+            disabled={loading}
+            className="inline-flex items-center gap-gutter-xs rounded-full bg-brand-charcoal text-on-brand-charcoal px-gutter-lg py-gutter-sm text-xs font-semibold hover:bg-light-primary transition-colors duration-state-change disabled:opacity-50"
+            title="Refresh Analytics"
+          >
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
         </div>
       </header>
 
-      {/* Main Container */}
-      <main className="max-w-4xl mx-auto px-4 pt-8">
-        {/* Loading State: Skeletons */}
-        {loading && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Loading State */}
+      {loading && (
+        <div className="space-y-gutter-xl">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="bg-light-surface-container-lowest p-gutter-xl rounded-xl animate-pulse">
+                <div className="h-4 bg-brand-stone rounded w-2/3 mb-3" />
+                <div className="h-9 bg-brand-stone rounded w-1/2" />
+              </div>
+            ))}
+          </div>
+          <div className="bg-brand-stone p-gutter-xl rounded-2xl animate-pulse">
+            <div className="h-6 bg-light-surface-container-highest rounded w-1/4 mb-4" />
+            <div className="space-y-3">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 animate-pulse">
-                  <div className="w-10 h-10 bg-purple-100 rounded-xl mb-3"></div>
-                  <div className="h-4 bg-gray-200 rounded w-2/3 mb-2"></div>
-                  <div className="h-7 bg-gray-300 rounded w-1/2"></div>
-                </div>
+                <div key={i} className="h-12 bg-light-surface-container-lowest rounded-xl" />
               ))}
             </div>
-            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 animate-pulse">
-              <div className="h-6 bg-gray-200 rounded w-1/4 mb-4"></div>
-              <div className="space-y-3">
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-12 bg-gray-100 rounded-xl"></div>
-                ))}
-              </div>
-            </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Error State */}
-        {!loading && error && (
-          <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center max-w-md mx-auto my-8">
-            <AlertCircle size={36} className="text-red-500 mx-auto mb-3" />
-            <h3 className="text-base font-bold text-red-900 mb-1">Could Not Load Analytics</h3>
-            <p className="text-xs text-red-700 mb-4">{error}</p>
-            <button
-              onClick={fetchAnalytics}
-              className="px-4 py-2 bg-red-600 text-white text-xs font-semibold rounded-xl hover:bg-red-700 transition-colors shadow-sm"
-            >
-              Retry
-            </button>
-          </div>
-        )}
+      {/* Error State */}
+      {!loading && error && (
+        <div className="rounded-2xl bg-brand-coral text-on-brand-coral p-gutter-xl text-center max-w-md mx-auto my-gutter-xl">
+          <AlertCircle size={32} className="mx-auto mb-gutter-sm" />
+          <h3 className="font-headline text-lg font-semibold mb-1">Could not load analytics</h3>
+          <p className="text-xs opacity-90 mb-gutter-lg">{error}</p>
+          <button
+            type="button"
+            onClick={fetchAnalytics}
+            className="px-gutter-xl py-gutter-sm bg-brand-charcoal text-on-brand-charcoal text-xs font-semibold rounded-full hover:bg-light-primary transition-colors duration-state-change"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
-        {/* Loaded State */}
-        {!loading && !error && analytics && (
-          <div className="space-y-8 animate-in fade-in duration-200">
-            {/* KPI Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Card 1: Average Attendance Rate */}
-              <div className="bg-white p-5 rounded-2xl shadow-sm border border-purple-50 flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                    Avg Attendance
-                  </p>
-                  <p className="text-2xl font-extrabold text-purple-900">
-                    {analytics.avgAttendanceRate}%
-                  </p>
-                  <p className="text-[11px] text-gray-400 mt-1">Across all recorded sessions</p>
-                </div>
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
-                  <TrendingUp size={20} />
-                </div>
-              </div>
-
-              {/* Card 2: Highest Turnout This Month */}
-              <div className="bg-white p-5 rounded-2xl shadow-sm border border-purple-50 flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                    Monthly Peak
-                  </p>
-                  <p className="text-2xl font-extrabold text-emerald-700">
-                    {analytics.highestThisMonth ? `${analytics.highestThisMonth.rate}%` : 'N/A'}
-                  </p>
-                  <p className="text-[11px] text-gray-400 mt-1 truncate max-w-[130px]">
-                    {analytics.highestThisMonth 
-                      ? `${analytics.highestThisMonth.presentCount} present on ${analytics.highestThisMonth.date.slice(5)}`
-                      : 'No sessions this month'}
-                  </p>
-                </div>
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
-                  <Award size={20} />
-                </div>
-              </div>
-
-              {/* Card 3: Total Recorded Sessions */}
-              <div className="bg-white p-5 rounded-2xl shadow-sm border border-purple-50 flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                    Recorded Sessions
-                  </p>
-                  <p className="text-2xl font-extrabold text-gray-900">
-                    {analytics.totalSessions}
-                  </p>
-                  <p className="text-[11px] text-gray-400 mt-1">Total attendance days</p>
-                </div>
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
-                  <CalendarCheck size={20} />
-                </div>
-              </div>
-
-              {/* Card 4: Class Strength */}
-              <div className="bg-white p-5 rounded-2xl shadow-sm border border-purple-50 flex items-start justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1">
-                    Total Strength
-                  </p>
-                  <p className="text-2xl font-extrabold text-purple-700">
-                    {analytics.totalStrength}
-                  </p>
-                  <p className="text-[11px] text-gray-400 mt-1">Enrolled students</p>
-                </div>
-                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center flex-shrink-0">
-                  <Users size={20} />
-                </div>
-              </div>
-            </div>
-
-            {/* Recent History Table */}
-            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-gray-900">Recent Session History</h2>
-                  <p className="text-xs text-gray-500">Breakdown of recent daily turnouts</p>
-                </div>
-                <span className="text-xs font-semibold px-2.5 py-1 bg-purple-50 text-purple-700 rounded-lg border border-purple-100">
-                  {analytics.recentHistory.length} Sessions Listed
+      {/* Loaded State */}
+      {!loading && !error && analytics && (
+        <div className="flex flex-col gap-gutter-xl">
+          {/* KPI Cards Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+            {/* Avg Attendance (Featured Lavender) */}
+            <div className="rounded-xl bg-brand-lavender text-on-brand-lavender p-gutter-xl flex flex-col justify-between gap-gutter-md">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold">Avg attendance</span>
+                <span className="w-8 h-8 rounded-full bg-light-surface-container-lowest text-light-primary flex items-center justify-center">
+                  <TrendingUp size={16} />
                 </span>
               </div>
+              <div>
+                <span className="font-headline text-[32px] leading-[38px] lg:text-[40px] lg:leading-[46px] tracking-[-0.75px] font-semibold tabular-nums">
+                  {analytics.avgAttendanceRate}%
+                </span>
+                <p className="text-xs opacity-85 mt-1">Across all recorded sessions</p>
+              </div>
+            </div>
 
-              {analytics.recentHistory.length === 0 ? (
-                <div className="p-12 text-center text-gray-400">
-                  <CalendarCheck size={40} className="mx-auto mb-2 text-gray-300" />
-                  <p className="text-sm font-medium">No attendance sessions recorded yet.</p>
-                  <Link
-                    href="/"
-                    className="inline-block mt-3 text-xs text-purple-600 hover:text-purple-800 font-semibold"
-                  >
-                    Go to Attendance Sheet to submit attendance →
-                  </Link>
-                </div>
-              ) : (
+            {/* Monthly Peak */}
+            <div className="rounded-xl bg-light-surface-container-lowest p-gutter-xl flex flex-col justify-between gap-gutter-md">
+              <div className="flex items-center justify-between text-light-on-surface-variant">
+                <span className="text-xs font-semibold">Monthly peak</span>
+                <span className="w-8 h-8 rounded-full bg-brand-stone text-success flex items-center justify-center">
+                  <Award size={16} />
+                </span>
+              </div>
+              <div>
+                <span className="font-headline text-[32px] leading-[38px] lg:text-[40px] lg:leading-[46px] tracking-[-0.75px] font-semibold tabular-nums text-light-on-surface">
+                  {analytics.highestThisMonth ? `${analytics.highestThisMonth.rate}%` : 'N/A'}
+                </span>
+                <p className="text-xs text-light-on-surface-variant mt-1 truncate">
+                  {analytics.highestThisMonth
+                    ? `${analytics.highestThisMonth.presentCount} present on ${analytics.highestThisMonth.date.slice(5)}`
+                    : 'No sessions this month'}
+                </p>
+              </div>
+            </div>
+
+            {/* Recorded Sessions */}
+            <div className="rounded-xl bg-light-surface-container-lowest p-gutter-xl flex flex-col justify-between gap-gutter-md">
+              <div className="flex items-center justify-between text-light-on-surface-variant">
+                <span className="text-xs font-semibold">Recorded sessions</span>
+                <span className="w-8 h-8 rounded-full bg-brand-stone text-light-primary flex items-center justify-center">
+                  <CalendarCheck size={16} />
+                </span>
+              </div>
+              <div>
+                <span className="font-headline text-[32px] leading-[38px] lg:text-[40px] lg:leading-[46px] tracking-[-0.75px] font-semibold tabular-nums text-light-on-surface">
+                  {analytics.totalSessions}
+                </span>
+                <p className="text-xs text-light-on-surface-variant mt-1">Total attendance days</p>
+              </div>
+            </div>
+
+            {/* Total Strength */}
+            <div className="rounded-xl bg-light-surface-container-lowest p-gutter-xl flex flex-col justify-between gap-gutter-md">
+              <div className="flex items-center justify-between text-light-on-surface-variant">
+                <span className="text-xs font-semibold">Total strength</span>
+                <span className="w-8 h-8 rounded-full bg-brand-stone text-light-on-surface flex items-center justify-center">
+                  <Users size={16} />
+                </span>
+              </div>
+              <div>
+                <span className="font-headline text-[32px] leading-[38px] lg:text-[40px] lg:leading-[46px] tracking-[-0.75px] font-semibold tabular-nums text-light-on-surface">
+                  {analytics.totalStrength}
+                </span>
+                <p className="text-xs text-light-on-surface-variant mt-1">Enrolled students</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Recent Session History */}
+          <div className="rounded-2xl bg-brand-stone text-on-brand-stone p-gutter-xl flex flex-col gap-gutter-lg">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div>
+                <h2 className="font-headline text-xl font-semibold text-light-on-surface">
+                  Recent session history
+                </h2>
+                <p className="text-xs text-light-on-surface-variant mt-0.5">
+                  Breakdown of recent daily turnouts
+                </p>
+              </div>
+              <span className="font-mono text-xs font-semibold px-gutter-md py-gutter-xs bg-light-surface-container-lowest text-light-on-surface rounded-full tabular-nums">
+                {analytics.recentHistory.length} sessions
+              </span>
+            </div>
+
+            {analytics.recentHistory.length === 0 ? (
+              <div className="rounded-xl bg-light-surface-container-lowest p-gutter-2xl text-center text-light-on-surface-variant">
+                <CalendarCheck size={36} className="mx-auto mb-gutter-sm opacity-50" />
+                <p className="text-sm font-medium">No attendance sessions recorded yet.</p>
+                <Link
+                  href="/"
+                  className="inline-block mt-gutter-md px-gutter-lg py-gutter-sm rounded-full bg-brand-charcoal text-on-brand-charcoal text-xs font-semibold hover:bg-light-primary transition-colors duration-state-change"
+                >
+                  Open attendance register
+                </Link>
+              </div>
+            ) : (
+              <div className="rounded-xl bg-light-surface-container-lowest overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm text-gray-600">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500 border-b border-gray-100">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-light-surface-container-low text-xs text-light-on-surface-variant border-b border-light-outline-variant/30">
                       <tr>
-                        <th className="py-3.5 px-6 font-semibold">Date</th>
-                        <th className="py-3.5 px-6 font-semibold text-center">Present</th>
-                        <th className="py-3.5 px-6 font-semibold text-center">Absent</th>
-                        <th className="py-3.5 px-6 font-semibold text-right">Attendance Rate</th>
+                        <th className="py-gutter-md px-gutter-lg font-semibold">Date</th>
+                        <th className="py-gutter-md px-gutter-lg font-semibold text-center">Present</th>
+                        <th className="py-gutter-md px-gutter-lg font-semibold text-center">Absent</th>
+                        <th className="py-gutter-md px-gutter-lg font-semibold text-right">Rate</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-light-outline-variant/20">
                       {analytics.recentHistory.map((session) => (
-                        <tr key={session.date} className="hover:bg-purple-50/40 transition-colors">
-                          <td className="py-4 px-6 font-medium text-gray-900 whitespace-nowrap">
+                        <tr
+                          key={session.date}
+                          className="hover:bg-light-surface-container-low/60 transition-colors duration-state-change"
+                        >
+                          <td className="py-gutter-md px-gutter-lg font-medium text-light-on-surface whitespace-nowrap">
                             {formatDateDisplay(session.date)}
                           </td>
-                          <td className="py-4 px-6 text-center">
-                            <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-md font-semibold text-xs bg-green-50 text-green-700 border border-green-200">
+                          <td className="py-gutter-md px-gutter-lg text-center">
+                            <span className="inline-flex items-center justify-center min-w-[32px] px-gutter-sm py-0.5 rounded-full font-mono text-xs font-semibold tabular-nums bg-brand-stone text-success">
                               {session.presentCount}
                             </span>
                           </td>
-                          <td className="py-4 px-6 text-center">
-                            <span className="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-md font-semibold text-xs bg-red-50 text-red-700 border border-red-200">
+                          <td className="py-gutter-md px-gutter-lg text-center">
+                            <span className="inline-flex items-center justify-center min-w-[32px] px-gutter-sm py-0.5 rounded-full font-mono text-xs font-semibold tabular-nums bg-brand-stone text-brand-coral">
                               {session.absentCount}
                             </span>
                           </td>
-                          <td className="py-4 px-6 text-right whitespace-nowrap">
+                          <td className="py-gutter-md px-gutter-lg text-right whitespace-nowrap">
                             {getRateBadge(session.rate)}
                           </td>
                         </tr>
@@ -282,12 +287,11 @@ export default function AnalyticsPage() {
                     </tbody>
                   </table>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
-        )}
-      </main>
-    </div>
+        </div>
+      )}
+    </AppShell>
   );
 }
-

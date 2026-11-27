@@ -20,68 +20,74 @@ export const StatusBanner: React.FC<StatusBannerProps> = ({
 }) => {
   if (isHoliday) {
     return (
-      <div className="mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 bg-amber-50 text-amber-900 border border-amber-200 transition-colors">
-        <div className="flex items-center gap-3.5">
-          <div className="p-2 rounded-xl flex-shrink-0 bg-amber-100 text-amber-800">
-            <CalendarOff size={24} />
+      <div className="rounded-xl bg-brand-stone text-on-brand-stone p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex items-center gap-gutter-md">
+          <div className="w-10 h-10 rounded-full bg-light-surface-container-lowest text-warning flex items-center justify-center shrink-0">
+            <CalendarOff size={20} />
           </div>
           <div>
-            <h3 className="font-semibold text-base leading-tight">School Closed / Holiday</h3>
-            <p className="text-xs sm:text-sm mt-0.5 text-amber-700">
-              Non-instructional day — Attendance submission is disabled for this date.
+            <h3 className="font-headline text-base font-semibold leading-tight">
+              School closed / Holiday
+            </h3>
+            <p className="text-xs sm:text-sm text-light-on-surface-variant mt-0.5">
+              Non-instructional day — attendance submission is disabled.
             </p>
           </div>
         </div>
+        <span className="text-xs font-semibold px-gutter-md py-gutter-xs rounded-full bg-warning text-on-warning">
+          Off day
+        </span>
       </div>
     );
   }
 
   return (
     <div
-      className={`mb-6 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-4 transition-colors ${
+      className={`rounded-xl p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md transition-colors duration-state-change ${
         isPastCutoff
-          ? 'bg-red-50 text-red-700 border border-red-200'
-          : 'bg-purple-100 text-purple-900 border border-purple-200'
+          ? 'bg-brand-coral text-on-brand-coral'
+          : 'bg-brand-lavender text-on-brand-lavender'
       }`}
     >
-      <div className="flex items-center gap-3.5">
-        <div className={`p-2 rounded-xl flex-shrink-0 ${isPastCutoff ? 'bg-red-100 text-red-600' : 'bg-purple-200 text-purple-700'}`}>
-          {isPastCutoff ? <AlertCircle size={24} /> : <Clock size={24} />}
+      <div className="flex items-center gap-gutter-md">
+        <div className="w-10 h-10 rounded-full bg-light-surface-container-lowest text-light-on-surface flex items-center justify-center shrink-0">
+          {isPastCutoff ? (
+            <AlertCircle size={20} className="text-brand-coral" />
+          ) : (
+            <Clock size={20} className="text-light-primary" />
+          )}
         </div>
         <div>
-          <h3 className="font-semibold text-base leading-tight">
-            {isPastCutoff ? 'Attendance Locked' : 'Submission Open'}
+          <h3 className="font-headline text-base font-semibold leading-tight">
+            {isPastCutoff ? 'Attendance locked' : 'Submission open'}
           </h3>
-          <p className={`text-xs sm:text-sm mt-0.5 ${isPastCutoff ? 'text-red-600' : 'text-purple-700'}`}>
+          <p className="text-xs sm:text-sm opacity-90 mt-0.5">
             {isPastCutoff
               ? 'The 09:45 AM deadline has passed for today.'
-              : 'Daily cutoff is 09:45 AM. Please submit attendance on time.'}
+              : 'Daily cutoff is 09:45 AM. Submit attendance on time.'}
           </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-gutter-sm">
         {isPastCutoff && onUnlockSimulation && (
           <button
+            type="button"
             onClick={onUnlockSimulation}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-900 text-white hover:bg-purple-800 transition-colors shadow-sm"
+            className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full text-xs font-semibold bg-brand-charcoal text-on-brand-charcoal hover:bg-light-primary transition-colors duration-state-change"
             title="Set simulated time to 09:30 AM to test attendance submission"
           >
-            <PlayCircle size={14} /> Test with 09:30 AM
+            <PlayCircle size={14} /> Test 09:30 AM
           </button>
         )}
 
         {currentTimeFormatted && (
-          <div className="hidden sm:flex flex-col items-end flex-shrink-0">
-            <span className="text-sm font-mono font-bold tracking-tight">
-              {currentTimeFormatted}
+          <span className="inline-flex items-center gap-gutter-xs bg-light-surface-container-lowest text-light-on-surface px-gutter-md py-gutter-xs rounded-full text-xs font-mono font-semibold tabular-nums">
+            <span>{currentTimeFormatted}</span>
+            <span className="text-[11px] font-body font-medium text-light-on-surface-variant">
+              {isSimulated ? 'Sim' : 'Live'}
             </span>
-            <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full mt-1 ${
-              isSimulated ? 'bg-amber-100 text-amber-800' : 'bg-purple-200 text-purple-800'
-            }`}>
-              {isSimulated ? 'Simulated' : 'Live Clock'}
-            </span>
-          </div>
+          </span>
         )}
       </div>
     </div>
