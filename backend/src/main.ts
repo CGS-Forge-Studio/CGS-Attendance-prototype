@@ -26,6 +26,9 @@ async function bootstrap() {
   const allowedOrigins: (string | RegExp)[] = [
     'http://localhost:3000',
     'http://127.0.0.1:3000',
+    'http://localhost:3001',
+    'http://localhost:3002',
+    'http://localhost:3003',
     'https://symphonious-tanuki-9db982.netlify.app',
     /\.netlify\.app$/,
     /\.vercel\.app$/,
@@ -35,8 +38,8 @@ async function bootstrap() {
   // Enable shutdown hooks for clean database disconnecting
   app.enableShutdownHooks();
 
-  // Enable global /api route prefix
-  app.setGlobalPrefix('api', { exclude: ['health'] });
+  // Enable global /api route prefix (exposes /api/health, /api/auth/*, /api/portfolio/*, /api/admin/*, etc.)
+  app.setGlobalPrefix('api');
 
   // Enable standard, robust CORS
   app.enableCors({

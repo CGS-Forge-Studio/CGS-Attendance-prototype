@@ -223,6 +223,22 @@ export class AttendanceService {
         );
 
         this.logger.log(`Successfully persisted ${dto.records.length} records to Supabase for ${dto.date}`);
+
+        try {
+          await this.prisma.auditLog.create({
+            data: {
+              actorEmail: 'teacher.11c@cgs.edu',
+              actorRole: 'TEACHER',
+              appSource: 'ATTENDANCE',
+              action: 'MARK_ATTENDANCE',
+              targetType: 'Class',
+              targetId: '11-C',
+              summary: `Saved ${dto.records.length} attendance records for Class 11-C (${dto.date}).`,
+            },
+          });
+        } catch (auditErr: any) {
+          this.logger.warn(`Non-blocking audit log write failed: ${auditErr.message}`);
+        }
       } catch (err: any) {
         this.logger.error(`Database persistence error on Supabase: ${err.message}`, err.stack);
         throw new InternalServerErrorException(`Failed to save attendance in database: ${err.message}`);

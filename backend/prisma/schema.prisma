@@ -1,4 +1,4 @@
-// Prisma Schema for CGS Attendance
+// Prisma Schema for CGS Attendance & CGS Hub Central Memory
 // Database: PostgreSQL (Local or Cloud e.g. Supabase, Render, Railway)
 
 generator client {
@@ -9,6 +9,13 @@ datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+  STUDENT
+  PARENT
 }
 
 model Class {
@@ -30,6 +37,7 @@ model Teacher {
   name      String
   classId   Int?
   class     Class?   @relation(fields: [classId], references: [id])
+  user      User?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -37,12 +45,16 @@ model Teacher {
 }
 
 model Student {
-  id         Int          @id @default(autoincrement())
-  rollNumber String       @unique
-  name       String
-  classId    Int
-  class      Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
-  attendance Attendance[]
+  id              Int              @id @default(autoincrement())
+  rollNumber      String           @unique
+  name            String
+  classId         Int
+  class           Class            @relation(fields: [classId], references: [id], onDelete: Cascade)
+  attendance      Attendance[]
+  user            User?
+  academicRecords AcademicRecord[]
+  achievements    Achievement[]
+  vaultItems      VaultItem[]
 
   @@map("students")
 }
@@ -57,4 +69,79 @@ model Attendance {
 
   @@unique([date, studentId]) // One record per student per day
   @@map("attendances")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role
+  studentId Int?     @unique
+  student   Student? @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  teacherId Int?     @unique
+  teacher   Teacher? @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("users")
+}
+
+model AcademicRecord {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  term      String
+  subject   String
+  marks     Float
+  maxMarks  Float    @default(100)
+  grade     String?
+  remarks   String?
+  createdAt DateTime @default(now())
+
+  @@unique([studentId, term, subject])
+  @@map("academic_records")
+}
+
+model Achievement {
+  id             Int      @id @default(autoincrement())
+  studentId      Int
+  student        Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title          String
+  category       String
+  description    String?
+  awardedDate    DateTime @db.Date
+  certificateUrl String?
+  verifiedBy     String?
+  createdAt      DateTime @default(now())
+
+  @@map("achievements")
+}
+
+model VaultItem {
+  id        Int      @id @default(autoincrement())
+  studentId Int
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  title     String
+  provider  String
+  url       String
+  itemType  String
+  createdAt DateTime @default(now())
+
+  @@map("vault_items")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorEmail String
+  actorRole  Role
+  appSource  String
+  action     String
+  targetType String
+  targetId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("audit_logs")
 }
