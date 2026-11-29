@@ -152,4 +152,60 @@ export class PortfolioService {
 
     return vaultItem;
   }
+
+  async deleteAchievement(rollNumber: string, achievementId: number, actor: AuthenticatedActor) {
+    const student = await this.findStudentByRoll(rollNumber);
+    this.assertOwnershipOrStaff(actor, student.rollNumber);
+
+    const existing = await this.prisma.achievement.findFirst({
+      where: { id: achievementId, studentId: student.id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Achievement #${achievementId} not found for ${student.rollNumber}.`);
+    }
+
+    await this.prisma.achievement.delete({ where: { id: existing.id } });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        appSource: 'PORTFOLIO',
+        action: 'DELETE_ACHIEVEMENT',
+        targetType: 'Student',
+        targetId: student.rollNumber,
+        summary: `Deleted achievement "${existing.title}" for ${student.rollNumber}.`,
+      },
+    });
+
+    return { success: true, deletedId: existing.id };
+  }
+
+  async deleteVaultItem(rollNumber: string, vaultItemId: number, actor: AuthenticatedActor) {
+    const student = await this.findStudentByRoll(rollNumber);
+    this.assertOwnershipOrStaff(actor, student.rollNumber);
+
+    const existing = await this.prisma.vaultItem.findFirst({
+      where: { id: vaultItemId, studentId: student.id },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Vault item #${vaultItemId} not found for ${student.rollNumber}.`);
+    }
+
+    await this.prisma.vaultItem.delete({ where: { id: existing.id } });
+
+    await this.prisma.auditLog.create({
+      data: {
+        actorEmail: actor.email,
+        actorRole: actor.role,
+        appSource: 'PORTFOLIO',
+        action: 'DELETE_VAULT_ITEM',
+        targetType: 'Student',
+        targetId: student.rollNumber,
+        summary: `Deleted ${existing.provider} ${existing.itemType.toLowerCase()} "${existing.title}" for ${student.rollNumber}.`,
+      },
+    });
+
+    return { success: true, deletedId: existing.id };
+  }
 }

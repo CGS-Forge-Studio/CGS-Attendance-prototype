@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseIntPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AuthenticatedActor, PortfolioService } from './portfolio.service';
 import { CreateAchievementDto } from './dto/create-achievement.dto';
@@ -31,5 +31,25 @@ export class PortfolioController {
     @Req() req: { user: AuthenticatedActor },
   ) {
     return this.portfolioService.addVaultItem(rollNumber, dto, req.user);
+  }
+
+  @Delete(':rollNumber/achievements/:id')
+  @UseGuards(JwtAuthGuard)
+  async deleteAchievement(
+    @Param('rollNumber') rollNumber: string,
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: { user: AuthenticatedActor },
+  ) {
+    return this.portfolioService.deleteAchievement(rollNumber, id, req.user);
+  }
+
+  @Delete(':rollNumber/vault/:id')
+  @UseGuards(JwtAuthGuard)
+  async deleteVaultItem(
+    @Param('rollNumber') rollNumber: string,
+    @Param('id', ParseIntPipe) id: number,
+    @Req() req: { user: AuthenticatedActor },
+  ) {
+    return this.portfolioService.deleteVaultItem(rollNumber, id, req.user);
   }
 }
