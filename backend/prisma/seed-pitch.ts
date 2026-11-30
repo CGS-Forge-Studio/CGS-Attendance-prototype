@@ -48,7 +48,7 @@ async function main() {
   console.log('🌱 Seeding CGS Hub Central Memory pitch data (idempotent)...');
 
   const adminPasswordHash = await bcrypt.hash('Admin@CGS2026', 10);
-  const teacherPasswordHash = await bcrypt.hash('Teacher@CGS2026', 10);
+  const teacherPasswordHash = await bcrypt.hash('PASS26', 10);
   const studentPasswordHash = await bcrypt.hash('Student@CGS2026', 10);
 
   // 1. Seed Master Admin user

@@ -65,9 +65,6 @@ export const AnalyticsPdfReport: React.FC<AnalyticsPdfReportProps> = ({
       {/* 1. Header Strip */}
       <div className="rounded-2xl bg-[#232323] text-white p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-block text-[11px] font-mono uppercase tracking-wider px-3 py-1 rounded-full bg-[#B48DE6] text-[#232323] font-semibold mb-2">
-            CGS Forge Studio · Looma Org
-          </span>
           <h2 className="font-headline text-2xl font-semibold tracking-tight">
             Class 11-C Attendance Analytics Report
           </h2>
