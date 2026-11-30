@@ -35,8 +35,13 @@ export interface DateItem {
   isSelected: boolean;
 }
 
-export interface SimulatedTime {
-  hours: number;
-  minutes: number;
+export interface AuthUser {
+  id: number;
+  loginId?: string | null;
+  email: string;
+  name: string;
+  role: string;
+  studentId?: number | null;
+  teacherId?: number | null;
+  rollNumber?: string | null;
 }
-

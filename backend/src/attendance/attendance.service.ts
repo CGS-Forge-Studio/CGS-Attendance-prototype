@@ -19,6 +19,7 @@ export interface SessionSummary {
   date: string;
   presentCount: number;
   absentCount: number;
+  odCount: number;
   rate: number;
 }
 
@@ -27,6 +28,11 @@ export interface ClassAnalyticsDto {
   totalSessions: number;
   avgAttendanceRate: number;
   highestThisMonth: SessionSummary | null;
+  statusTotals: {
+    present: number;
+    absent: number;
+    onDuty: number;
+  };
   recentHistory: SessionSummary[];
 }
 
@@ -71,30 +77,6 @@ export class AttendanceService {
         }
       }
     });
-  }
-
-  /**
-   * Helper to evaluate 9:45 AM Cutoff based on real-world time or simulation header
-   */
-  private checkCutoffTime(simulatedTimeHeader?: string): { isPastCutoff: boolean; timeUsed: string } {
-    let hours: number;
-    let minutes: number;
-
-    if (simulatedTimeHeader && simulatedTimeHeader.includes(':')) {
-      const parts = simulatedTimeHeader.split(':').map((p) => parseInt(p, 10));
-      const h = parts[0];
-      const m = parts[1];
-      hours = !isNaN(h) && h >= 0 && h <= 23 ? h : 9;
-      minutes = !isNaN(m) && m >= 0 && m <= 59 ? m : 30;
-    } else {
-      const now = new Date();
-      hours = now.getHours();
-      minutes = now.getMinutes();
-    }
-
-    const isPastCutoff = hours > 9 || (hours === 9 && minutes >= 45);
-    const timeFormatted = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
-    return { isPastCutoff, timeUsed: timeFormatted };
   }
 
   /**
@@ -171,23 +153,73 @@ export class AttendanceService {
     };
   }
 
-  /**
-   * Submits attendance payload
-   * CRITICAL VALIDATION: Rejects if currentTime > 09:45 AM with 403 Forbidden
-   */
-  async recordAttendance(dto: CreateAttendanceDto, simulatedTimeHeader?: string) {
-    if (!dto.records || dto.records.length === 0) {
-      throw new BadRequestException('Attendance records payload cannot be empty.');
+  async getHolidays(): Promise<Array<{ id: number; date: string; reason: string | null }>> {
+    if (!this.prisma.isConnected) {
+      return [];
+    }
+    const rows = await this.prisma.holiday.findMany({
+      orderBy: { date: 'desc' },
+      select: { id: true, date: true, reason: true },
+    });
+    return rows;
+  }
+
+  async markHoliday(dateStr: string, reason?: string) {
+    const cleanDate = dateStr.trim();
+    if (!cleanDate) {
+      throw new BadRequestException('A valid date string (YYYY-MM-DD) is required.');
     }
 
-    const { isPastCutoff, timeUsed } = this.checkCutoffTime(simulatedTimeHeader);
-
-    if (isPastCutoff) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        error: 'Forbidden',
-        message: `Attendance submission locked after 09:45 AM (Current server/simulated time: ${timeUsed}). Contact Admin for modifications.`,
+    let purgedCount = 0;
+    if (this.prisma.isConnected) {
+      await this.prisma.holiday.upsert({
+        where: { date: cleanDate },
+        update: { reason: reason?.trim() || 'Holiday / Off Day' },
+        create: { date: cleanDate, reason: reason?.trim() || 'Holiday / Off Day' },
       });
+
+      const targetDate = new Date(cleanDate + (cleanDate.includes('T') ? '' : 'T00:00:00.000Z'));
+      if (!isNaN(targetDate.getTime())) {
+        const deleted = await this.prisma.attendance.deleteMany({ where: { date: targetDate } });
+        purgedCount = deleted.count;
+      }
+    }
+
+    if (this.inMemoryAttendance[cleanDate]) {
+      delete this.inMemoryAttendance[cleanDate];
+    }
+
+    return {
+      success: true,
+      date: cleanDate,
+      purgedCount,
+      message: `Marked ${cleanDate} as Holiday / Off Day.`,
+    };
+  }
+
+  async removeHoliday(dateStr: string) {
+    const cleanDate = dateStr.trim();
+    if (!cleanDate) {
+      throw new BadRequestException('A valid date string (YYYY-MM-DD) is required.');
+    }
+
+    if (this.prisma.isConnected) {
+      await this.prisma.holiday.deleteMany({ where: { date: cleanDate } });
+    }
+
+    return {
+      success: true,
+      date: cleanDate,
+      message: `Holiday removed for ${cleanDate}. Regular attendance enabled.`,
+    };
+  }
+
+  /**
+   * Submits attendance payload (available anytime; no cutoff lock)
+   */
+  async recordAttendance(dto: CreateAttendanceDto, actor?: { email?: string; role?: string }) {
+    if (!dto.records || dto.records.length === 0) {
+      throw new BadRequestException('Attendance records payload cannot be empty.');
     }
 
     if (this.prisma.isConnected) {
@@ -227,8 +259,8 @@ export class AttendanceService {
         try {
           await this.prisma.auditLog.create({
             data: {
-              actorEmail: 'teacher.11c@cgs.edu',
-              actorRole: 'TEACHER',
+              actorEmail: actor?.email || 'teacher.11c@cgs.edu',
+              actorRole: actor?.role === 'ADMIN' ? 'ADMIN' : 'TEACHER',
               appSource: 'ATTENDANCE',
               action: 'MARK_ATTENDANCE',
               targetType: 'Class',
@@ -411,6 +443,7 @@ export class AttendanceService {
         date: dateStr,
         presentCount: counts.presentCount,
         absentCount: counts.absentCount,
+        odCount: counts.odCount,
         rate,
       });
     }
@@ -421,6 +454,16 @@ export class AttendanceService {
     const avgAttendanceRate = totalSessions > 0
       ? Number((sessions.reduce((sum, s) => sum + s.rate, 0) / totalSessions).toFixed(1))
       : 0;
+
+    const statusTotals = sessions.reduce(
+      (acc, s) => {
+        acc.present += s.presentCount;
+        acc.absent += s.absentCount;
+        acc.onDuty += s.odCount;
+        return acc;
+      },
+      { present: 0, absent: 0, onDuty: 0 },
+    );
 
     const thisMonthSessions = sessions.filter((s) => {
       const d = new Date(s.date + 'T00:00:00.000Z');
@@ -437,6 +480,7 @@ export class AttendanceService {
       totalSessions,
       avgAttendanceRate,
       highestThisMonth,
+      statusTotals,
       recentHistory: sessions.slice(0, 15),
     };
   }
@@ -466,6 +510,7 @@ export class AttendanceService {
       totalSessions: 0,
       avgAttendanceRate: 0,
       highestThisMonth: null,
+      statusTotals: { present: 0, absent: 0, onDuty: 0 },
       recentHistory: [],
     };
   }

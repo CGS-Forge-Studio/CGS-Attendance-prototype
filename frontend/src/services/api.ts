@@ -1,9 +1,10 @@
-import { ClassDetails, AttendanceSubmissionPayload, Student } from '../types/attendance';
+import { ClassDetails, AttendanceSubmissionPayload, Student, AuthUser } from '../types/attendance';
 
 export interface SessionSummary {
   date: string;
   presentCount: number;
   absentCount: number;
+  odCount: number;
   rate: number;
 }
 
@@ -12,246 +13,229 @@ export interface ClassAnalytics {
   totalSessions: number;
   avgAttendanceRate: number;
   highestThisMonth: SessionSummary | null;
+  statusTotals: {
+    present: number;
+    absent: number;
+    onDuty: number;
+  };
   recentHistory: SessionSummary[];
 }
 
-// Default production Render backend URL fallback
-const DEFAULT_RENDER_BACKEND_URL = 'https://cgs-attendance-prototype.onrender.com';
+export interface HolidayRecord {
+  id: number;
+  date: string;
+  reason: string | null;
+}
 
-/**
- * URL Sanitization Helper:
- * Strictly uses process.env.NEXT_PUBLIC_API_URL, strips trailing slashes,
- * and formats the endpoint path to prevent double-slashes (//).
- */
+const DEFAULT_RENDER_BACKEND_URL = 'https://cgs-attendance-prototype.onrender.com';
+const TOKEN_KEY = 'cgs_token';
+const USER_KEY = 'cgs_user';
+
 export function buildApiUrl(path: string): string {
   const envUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
-
-  // If env var is set, use it; otherwise fallback based on environment
-  const rawBase = envUrl ||
-    (typeof window !== 'undefined' && !window.location.hostname.includes('localhost') && !window.location.hostname.includes('127.0.0.1')
+  const rawBase =
+    envUrl ||
+    (typeof window !== 'undefined' &&
+    !window.location.hostname.includes('localhost') &&
+    !window.location.hostname.includes('127.0.0.1')
       ? DEFAULT_RENDER_BACKEND_URL
       : 'http://localhost:3001');
 
-  // Strip trailing slashes from base
   const cleanBase = rawBase.replace(/\/+$/, '');
-
-  // Ensure path starts with a single slash and contains no double slashes
   const cleanPath = ('/' + path.replace(/^\/+/, '')).replace(/\/+/g, '/');
-
   return `${cleanBase}${cleanPath}`;
 }
 
+function getAuthHeaders(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  const token = localStorage.getItem(TOKEN_KEY);
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  const data = await res.json().catch(() => null);
+  return data?.message || `${fallback} (HTTP ${res.status})`;
+}
+
 export const apiService = {
-  /**
-   * Fetch Class Details (e.g., 11-C strength and avg attendance)
-   */
-  async getClassDetails(className = '11', section = 'c'): Promise<ClassDetails> {
-    const endpoint = buildApiUrl(`/api/class/${className}-${section}/details`);
-    console.log(`[API] Fetching class details from: ${endpoint}`);
-
-    try {
-      const res = await fetch(endpoint, {
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to fetch class details` }));
-        console.error('[API] Backend rejected getClassDetails:', errorData);
-        throw new Error(errorData.message || `HTTP ${res.status}: Failed to fetch class details`);
-      }
-
-      return await res.json();
-    } catch (err: any) {
-      console.error('[API] getClassDetails failed:', err);
-      // Fallback for offline/standalone prototype testing
-      return {
-        name: className.toUpperCase(),
-        section: section.toUpperCase(),
-        strength: 40,
-        avgAttendance: '92%',
-        teacherName: 'Swarnamugi Mam',
-      };
-    }
+  getToken(): string | null {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem(TOKEN_KEY);
   },
 
-  /**
-   * Fetch Students for Class (e.g. 40 students 11c01 - 11c40)
-   */
-  async getClassStudents(className = '11', section = 'c'): Promise<Student[]> {
-    const endpoint = buildApiUrl(`/api/class/${className}-${section}/students`);
-    console.log(`[API] Fetching students from: ${endpoint}`);
-
+  getStoredUser(): AuthUser | null {
+    if (typeof window === 'undefined') return null;
     try {
-      const res = await fetch(endpoint, {
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to fetch students` }));
-        console.error('[API] Backend rejected getClassStudents:', errorData);
-        throw new Error(errorData.message || `HTTP ${res.status}: Failed to fetch students`);
-      }
-
-      return await res.json();
-    } catch (err: any) {
-      console.error('[API] getClassStudents failed:', err);
-      // Fallback: 40 placeholder students
-      return Array.from({ length: 40 }, (_, i) => {
-        const suffix = (i + 1).toString().padStart(2, '0');
-        const roll = `11c${suffix}`;
-        return {
-          id: i + 1,
-          name: roll,
-          rollNumber: roll,
-        };
-      });
-    }
-  },
-
-  /**
-   * Fetch attendance records for a specific date
-   */
-  async getAttendanceForDate(dateStr: string): Promise<Record<number, 'pre' | 'ab' | 'od'> | null> {
-    const endpoint = `${buildApiUrl('/api/attendance')}?date=${encodeURIComponent(dateStr)}`;
-    console.log(`[API] Fetching attendance for date: ${endpoint}`);
-
-    try {
-      const res = await fetch(endpoint, {
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to fetch attendance` }));
-        console.error(`[API] Backend rejected getAttendanceForDate for ${dateStr}:`, errorData);
-        throw new Error(errorData.message || `HTTP ${res.status}: Failed to fetch attendance`);
-      }
-
-      const data = await res.json();
-      return data.records || null;
-    } catch (err: any) {
-      console.error(`[API] getAttendanceForDate failed for ${dateStr}:`, err);
+      const raw = localStorage.getItem(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
       return null;
     }
   },
 
-  /**
-   * Submit Attendance payload
-   * Passes x-simulated-time header to allow backend time-simulator testing
-   */
+  logout(): void {
+    if (typeof window === 'undefined') return;
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  },
+
+  async login(loginId: string, password: string): Promise<{ accessToken: string; user: AuthUser }> {
+    const endpoint = buildApiUrl('/api/auth/login');
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ loginId: loginId.trim(), password }),
+    });
+
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Invalid ID or password'));
+    }
+
+    const data = await res.json();
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(TOKEN_KEY, data.accessToken);
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+    }
+    return data;
+  },
+
+  async getClassDetails(className = '11', section = 'c'): Promise<ClassDetails> {
+    const endpoint = buildApiUrl(`/api/class/${className}-${section}/details`);
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to load class details'));
+    }
+    return await res.json();
+  },
+
+  async getClassStudents(className = '11', section = 'c'): Promise<Student[]> {
+    const endpoint = buildApiUrl(`/api/class/${className}-${section}/students`);
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to load student roster'));
+    }
+    return await res.json();
+  },
+
+  async getAttendanceForDate(dateStr: string): Promise<Record<number, 'pre' | 'ab' | 'od'>> {
+    const endpoint = `${buildApiUrl('/api/attendance')}?date=${encodeURIComponent(dateStr)}`;
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, `Failed to load attendance for ${dateStr}`));
+    }
+    const data = await res.json();
+    return data.records || {};
+  },
+
   async submitAttendance(
-    payload: AttendanceSubmissionPayload,
-    simulatedTime?: { hours: number; minutes: number }
+    payload: AttendanceSubmissionPayload
   ): Promise<{ success: boolean; message: string }> {
     const endpoint = buildApiUrl('/api/attendance');
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify(payload),
+    });
 
-    if (simulatedTime) {
-      headers['x-simulated-time'] = `${String(simulatedTime.hours).padStart(2, '0')}:${String(simulatedTime.minutes).padStart(2, '0')}`;
+    if (res.status === 401) {
+      throw new Error('Session expired or unauthorized. Please sign in again.');
     }
-
-    console.log(`[API] Submitting attendance to ${endpoint}:`, payload);
-
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-      });
-
-      if (res.status === 403) {
-        const errorData = await res.json().catch(() => ({ message: 'Attendance submission locked after 09:45 AM.' }));
-        console.warn('[API] Cutoff lock (403):', errorData);
-        throw new Error(errorData.message || 'Attendance Locked: Past 09:45 AM deadline.');
-      }
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to submit attendance` }));
-        console.error('[API] Backend rejected the data:', errorData);
-        throw new Error(errorData.message || `Failed to save: HTTP ${res.status}`);
-      }
-
-      const data = await res.json();
-      console.log('[API] Attendance successfully persisted to Supabase:', data);
-      return data;
-    } catch (err: any) {
-      console.error('[API] Network/Fetch error during submission:', err);
-      throw err;
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to save attendance'));
     }
+    return await res.json();
   },
 
-  /**
-   * Purges attendance records for a specific date (e.g. holiday or mistaken entry)
-   */
   async deleteAttendanceForDate(dateStr: string): Promise<{ success: boolean; message: string; deletedCount: number }> {
     const endpoint = `${buildApiUrl('/api/attendance')}?date=${encodeURIComponent(dateStr)}`;
-    console.log(`[API] Purging attendance records for date: ${endpoint}`);
-
-    try {
-      const res = await fetch(endpoint, {
-        method: 'DELETE',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to delete attendance` }));
-        console.error(`[API] Backend rejected deleteAttendanceForDate for ${dateStr}:`, errorData);
-        throw new Error(errorData.message || `HTTP ${res.status}: Failed to delete attendance`);
-      }
-
-      const data = await res.json();
-      console.log('[API] Attendance records purged successfully:', data);
-      return data;
-    } catch (err: any) {
-      console.error(`[API] deleteAttendanceForDate failed for ${dateStr}:`, err);
-      throw err;
+    const res = await fetch(endpoint, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(),
+      },
+    });
+    if (res.status === 401) {
+      throw new Error('Session expired or unauthorized. Please sign in again.');
     }
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to delete attendance'));
+    }
+    return await res.json();
   },
 
-  /**
-   * Fetch Attendance Performance & Analytics for a class
-   * Rule: Uses buildApiUrl, cache: 'no-store', wrapped in try/catch with console.error
-   */
+  async getHolidays(): Promise<HolidayRecord[]> {
+    const endpoint = buildApiUrl('/api/attendance/holidays');
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to load holidays'));
+    }
+    return await res.json();
+  },
+
+  async markHoliday(date: string, reason?: string): Promise<{ success: boolean; purgedCount: number }> {
+    const endpoint = buildApiUrl('/api/attendance/holidays');
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...getAuthHeaders(),
+      },
+      body: JSON.stringify({ date, reason }),
+    });
+    if (res.status === 401) {
+      throw new Error('Session expired or unauthorized. Please sign in again.');
+    }
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to mark holiday'));
+    }
+    return await res.json();
+  },
+
+  async removeHoliday(date: string): Promise<{ success: boolean }> {
+    const endpoint = buildApiUrl(`/api/attendance/holidays/${encodeURIComponent(date)}`);
+    const res = await fetch(endpoint, {
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        ...getAuthHeaders(),
+      },
+    });
+    if (res.status === 401) {
+      throw new Error('Session expired or unauthorized. Please sign in again.');
+    }
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to remove holiday'));
+    }
+    return await res.json();
+  },
+
   async getClassAnalytics(className = '11-C'): Promise<ClassAnalytics> {
     const endpoint = buildApiUrl(`/api/attendance/analytics/${encodeURIComponent(className)}`);
-    console.log(`[API] Fetching class analytics from: ${endpoint}`);
-
-    try {
-      const res = await fetch(endpoint, {
-        cache: 'no-store',
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({ message: `HTTP ${res.status}: Failed to fetch analytics` }));
-        console.error('[API] Backend rejected getClassAnalytics:', errorData);
-        throw new Error(errorData.message || `HTTP ${res.status}: Failed to fetch analytics`);
-      }
-
-      const data = await res.json();
-      console.log('[API] Analytics retrieved successfully:', data);
-      return data;
-    } catch (err: any) {
-      console.error('[API] getClassAnalytics failed:', err);
-      return {
-        totalStrength: 40,
-        totalSessions: 0,
-        avgAttendanceRate: 0,
-        highestThisMonth: null,
-        recentHistory: [],
-      };
+    const res = await fetch(endpoint, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, 'Failed to fetch analytics'));
     }
+    return await res.json();
   },
 };

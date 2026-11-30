@@ -6,19 +6,9 @@ import { AppShell } from '../components/AppShell';
 import { DashboardHeader } from '../components/DashboardHeader';
 import { StatusBanner } from '../components/StatusBanner';
 import { StudentList } from '../components/StudentList';
-import { Student, Status, ClassDetails, SimulatedTime } from '../types/attendance';
+import { Student, Status, ClassDetails, AuthUser } from '../types/attendance';
 import { apiService } from '../services/api';
-import { CheckCircle2, CheckCheck, Check, CalendarOff, AlertCircle } from 'lucide-react';
-
-const DEFAULT_STUDENTS: Student[] = Array.from({ length: 40 }, (_, i) => {
-  const suffix = (i + 1).toString().padStart(2, '0');
-  const roll = `11c${suffix}`;
-  return {
-    id: i + 1,
-    name: roll,
-    rollNumber: roll,
-  };
-});
+import { CheckCircle2, CheckCheck, Check, CalendarOff, AlertCircle, RefreshCw } from 'lucide-react';
 
 const formatLocalDate = (date: Date): string => {
   const year = date.getFullYear();
@@ -28,8 +18,10 @@ const formatLocalDate = (date: Date): string => {
 };
 
 export default function AttendanceApp() {
-  const [view, setView] = useState<'login' | 'dashboard'>('login');
-  const [students, setStudents] = useState<Student[]>(DEFAULT_STUDENTS);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  const [students, setStudents] = useState<Student[]>([]);
   const [classDetails, setClassDetails] = useState<ClassDetails>({
     name: '11',
     section: 'C',
@@ -38,73 +30,51 @@ export default function AttendanceApp() {
     teacherName: 'Swarnamugi Mam',
   });
 
-  const getSystemTime = (): SimulatedTime => {
-    const now = new Date();
-    return { hours: now.getHours(), minutes: now.getMinutes() };
-  };
-
-  const [simulatedTime, setSimulatedTime] = useState<SimulatedTime>(getSystemTime());
-  const [isSimulationActive, setIsSimulationActive] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!isSimulationActive) {
-      setSimulatedTime(getSystemTime());
-      const timer = setInterval(() => {
-        setSimulatedTime(getSystemTime());
-      }, 5000);
-      return () => clearInterval(timer);
-    }
-  }, [isSimulationActive]);
-
   const [availableDates, setAvailableDates] = useState<Date[]>([]);
   const [selectedDateStr, setSelectedDateStr] = useState<string>('');
   const [attendanceData, setAttendanceData] = useState<Record<string, Record<number, Status>>>({});
   const [savedDates, setSavedDates] = useState<Record<string, boolean>>({});
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState<Record<string, boolean>>({});
-
-  const [holidays, setHolidays] = useState<Record<string, boolean>>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('cgs_holidays');
-        return stored ? JSON.parse(stored) : {};
-      } catch {
-        return {};
-      }
-    }
-    return {};
-  });
+  const [holidays, setHolidays] = useState<Record<string, boolean>>({});
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [offlineError, setOfflineError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
+  useEffect(() => {
+    const token = apiService.getToken();
+    const storedUser = apiService.getStoredUser();
+    if (token && storedUser) {
+      setUser(storedUser);
+    }
+    setAuthChecked(true);
+  }, []);
+
   const loadAttendanceForDate = useCallback(async (dateStr: string) => {
-    try {
-      const records = await apiService.getAttendanceForDate(dateStr);
-      if (records && Object.keys(records).length > 0) {
-        setAttendanceData((prev) => ({
-          ...prev,
-          [dateStr]: {
-            ...(prev[dateStr] || {}),
-            ...records,
-          },
-        }));
-        setSavedDates((prev) => ({ ...prev, [dateStr]: true }));
-        setHasUnsavedChanges((prev) => ({ ...prev, [dateStr]: false }));
-      } else {
-        setSavedDates((prev) => ({ ...prev, [dateStr]: false }));
-      }
-    } catch (err) {
-      console.warn(`Could not load records for ${dateStr}:`, err);
+    const records = await apiService.getAttendanceForDate(dateStr);
+    if (Object.keys(records).length > 0) {
+      setAttendanceData((prev) => ({
+        ...prev,
+        [dateStr]: {
+          ...(prev[dateStr] || {}),
+          ...records,
+        },
+      }));
+      setSavedDates((prev) => ({ ...prev, [dateStr]: true }));
+      setHasUnsavedChanges((prev) => ({ ...prev, [dateStr]: false }));
+    } else {
       setSavedDates((prev) => ({ ...prev, [dateStr]: false }));
     }
   }, []);
 
-  useEffect(() => {
+  const loadAllInitialData = useCallback(async () => {
+    setIsLoadingData(true);
+    setOfflineError(null);
+
     const dates: Date[] = [];
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-
     dates.push(new Date(today));
 
     const d = new Date(today);
@@ -118,45 +88,58 @@ export default function AttendanceApp() {
     setAvailableDates(dates);
 
     const activeDateStr = formatLocalDate(today);
-    setSelectedDateStr(activeDateStr);
+    setSelectedDateStr((prev) => prev || activeDateStr);
 
-    const initialData: Record<string, Record<number, Status>> = {};
-    dates.forEach((date) => {
-      const dateStr = formatLocalDate(date);
-      initialData[dateStr] = {};
-      DEFAULT_STUDENTS.forEach((s) => {
-        initialData[dateStr][s.id] = null;
+    try {
+      const [details, fetchedStudents, holidayRows] = await Promise.all([
+        apiService.getClassDetails('11', 'c'),
+        apiService.getClassStudents('11', 'c'),
+        apiService.getHolidays(),
+      ]);
+
+      setClassDetails(details);
+      setStudents(fetchedStudents);
+
+      const holidayMap: Record<string, boolean> = {};
+      holidayRows.forEach((h) => {
+        holidayMap[h.date] = true;
       });
-    });
-    setAttendanceData(initialData);
+      setHolidays(holidayMap);
 
-    Promise.allSettled([
-      apiService.getClassDetails('11', 'c').then((details) => {
-        if (details) setClassDetails(details);
-      }),
-      apiService.getClassStudents('11', 'c').then((fetched) => {
-        if (fetched && fetched.length > 0) {
-          setStudents(fetched);
-        }
-      }),
-      ...dates.map((date) => loadAttendanceForDate(formatLocalDate(date))),
-    ]).finally(() => {
+      const initialData: Record<string, Record<number, Status>> = {};
+      dates.forEach((date) => {
+        const dateStr = formatLocalDate(date);
+        initialData[dateStr] = {};
+        fetchedStudents.forEach((s) => {
+          initialData[dateStr][s.id] = null;
+        });
+      });
+      setAttendanceData(initialData);
+
+      await Promise.all(dates.map((date) => loadAttendanceForDate(formatLocalDate(date))));
+    } catch (err: any) {
+      setOfflineError(err.message || 'Server Offline — Changes Not Saved');
+    } finally {
       setIsLoadingData(false);
-    });
+    }
   }, [loadAttendanceForDate]);
 
   useEffect(() => {
-    if (selectedDateStr) {
-      loadAttendanceForDate(selectedDateStr);
-    }
-  }, [selectedDateStr, loadAttendanceForDate]);
+    loadAllInitialData();
+  }, [loadAllInitialData]);
 
-  const isPastCutoff = simulatedTime.hours > 9 || (simulatedTime.hours === 9 && simulatedTime.minutes >= 45);
+  useEffect(() => {
+    if (selectedDateStr && user) {
+      loadAttendanceForDate(selectedDateStr).catch((err: any) => {
+        setOfflineError(err.message || 'Server Offline — Changes Not Saved');
+      });
+    }
+  }, [selectedDateStr, user, loadAttendanceForDate]);
+
   const isCurrentHoliday = !!holidays[selectedDateStr];
 
   const handleMarkAttendance = (studentId: number, status: 'pre' | 'ab' | 'od') => {
-    if (isPastCutoff || isCurrentHoliday) return;
-
+    if (isCurrentHoliday) return;
     setAttendanceData((prev) => ({
       ...prev,
       [selectedDateStr]: {
@@ -169,70 +152,50 @@ export default function AttendanceApp() {
 
   const handleToggleHoliday = async () => {
     const nextState = !holidays[selectedDateStr];
-    setHolidays((prev) => {
-      const updated = { ...prev, [selectedDateStr]: nextState };
-      try {
-        localStorage.setItem('cgs_holidays', JSON.stringify(updated));
-      } catch {}
-      return updated;
-    });
-
-    if (nextState) {
-      if (savedDates[selectedDateStr]) {
-        try {
-          await apiService.deleteAttendanceForDate(selectedDateStr);
-          setSavedDates((prev) => ({ ...prev, [selectedDateStr]: false }));
-          setHasUnsavedChanges((prev) => ({ ...prev, [selectedDateStr]: false }));
-          setAttendanceData((prev) => {
-            const blankDay: Record<number, Status> = {};
-            students.forEach((s) => {
-              blankDay[s.id] = null;
-            });
-            return {
-              ...prev,
-              [selectedDateStr]: blankDay,
-            };
+    setOfflineError(null);
+    try {
+      if (nextState) {
+        const res = await apiService.markHoliday(selectedDateStr, 'Holiday / Off Day');
+        setHolidays((prev) => ({ ...prev, [selectedDateStr]: true }));
+        setSavedDates((prev) => ({ ...prev, [selectedDateStr]: false }));
+        setHasUnsavedChanges((prev) => ({ ...prev, [selectedDateStr]: false }));
+        setAttendanceData((prev) => {
+          const blankDay: Record<number, Status> = {};
+          students.forEach((s) => {
+            blankDay[s.id] = null;
           });
-          setNotification({
-            type: 'success',
-            message: `Marked ${selectedDateStr} as Holiday / Off Day — purged prior database records.`,
-          });
-        } catch (err: any) {
-          console.error(`Failed to purge attendance records for ${selectedDateStr}:`, err);
-          setNotification({
-            type: 'error',
-            message: `Holiday marked, but failed to purge previous database records: ${err.message}`,
-          });
-        }
-      } else {
+          return { ...prev, [selectedDateStr]: blankDay };
+        });
         setNotification({
           type: 'success',
-          message: `Marked ${selectedDateStr} as Holiday / Off Day — attendance not required.`,
+          message:
+            res.purgedCount > 0
+              ? `Marked ${selectedDateStr} as Holiday — purged ${res.purgedCount} prior records.`
+              : `Marked ${selectedDateStr} as Holiday / Off Day.`,
+        });
+      } else {
+        await apiService.removeHoliday(selectedDateStr);
+        setHolidays((prev) => ({ ...prev, [selectedDateStr]: false }));
+        setNotification({
+          type: 'success',
+          message: `Holiday removed for ${selectedDateStr}. Regular attendance enabled.`,
         });
       }
-    } else {
-      setNotification({
-        type: 'success',
-        message: `Holiday removed for ${selectedDateStr}. Regular attendance enabled.`,
-      });
+    } catch (err: any) {
+      setOfflineError(err.message || 'Server Offline — Changes Not Saved');
     }
   };
 
   const handleMarkAllPresent = () => {
-    if (isPastCutoff || isCurrentHoliday) return;
-
+    if (isCurrentHoliday) return;
     setAttendanceData((prev) => {
       const updatedDay: Record<number, Status> = {};
       students.forEach((s) => {
         updatedDay[s.id] = 'pre';
       });
-      return {
-        ...prev,
-        [selectedDateStr]: updatedDay,
-      };
+      return { ...prev, [selectedDateStr]: updatedDay };
     });
     setHasUnsavedChanges((prev) => ({ ...prev, [selectedDateStr]: true }));
-
     setNotification({
       type: 'success',
       message: `Marked all ${students.length} students as Present for ${selectedDateStr}. Click "Submit attendance" to save.`,
@@ -245,7 +208,7 @@ export default function AttendanceApp() {
   };
 
   const handleSubmit = async () => {
-    if (isCurrentHoliday || isPastCutoff || isSubmitting) return;
+    if (isCurrentHoliday || isSubmitting) return;
 
     const currentRecords = attendanceData[selectedDateStr] || {};
     const records = Object.entries(currentRecords)
@@ -265,15 +228,13 @@ export default function AttendanceApp() {
 
     setIsSubmitting(true);
     setNotification(null);
+    setOfflineError(null);
 
     try {
-      await apiService.submitAttendance(
-        {
-          date: selectedDateStr,
-          records,
-        },
-        isSimulationActive ? simulatedTime : undefined
-      );
+      await apiService.submitAttendance({
+        date: selectedDateStr,
+        records,
+      });
 
       setSavedDates((prev) => ({ ...prev, [selectedDateStr]: true }));
       setHasUnsavedChanges((prev) => ({ ...prev, [selectedDateStr]: false }));
@@ -281,62 +242,86 @@ export default function AttendanceApp() {
 
       setNotification({
         type: 'success',
-        message: `Attendance for ${selectedDateStr} saved to database successfully.`,
+        message: `Attendance for ${selectedDateStr} saved to Central Memory.`,
       });
     } catch (err: any) {
-      console.error('[Attendance] Submit failed:', err);
+      setOfflineError(err.message || 'Server Offline — Changes Not Saved');
       setNotification({
         type: 'error',
-        message: err.message || 'Error submitting attendance.',
+        message: err.message || 'Server Offline — Changes Not Saved',
       });
     } finally {
       setIsSubmitting(false);
-      setTimeout(() => setNotification(null), 3500);
+      setTimeout(() => setNotification(null), 4000);
     }
   };
 
-  if (view === 'login') {
-    return <LoginView classDetails={classDetails} onLogin={() => setView('dashboard')} />;
+  const handleSignOut = () => {
+    apiService.logout();
+    setUser(null);
+  };
+
+  if (!authChecked) {
+    return <div className="min-h-screen bg-light-surface" />;
+  }
+
+  if (!user) {
+    return (
+      <LoginView
+        classDetails={classDetails}
+        onLogin={(loggedInUser) => {
+          setUser(loggedInUser);
+          loadAllInitialData();
+        }}
+      />
+    );
   }
 
   const isSaved = !!savedDates[selectedDateStr];
   const isDirty = !!hasUnsavedChanges[selectedDateStr];
-  const canSubmit = !isLoadingData && !isCurrentHoliday && !isPastCutoff && !isSubmitting && (isDirty || !isSaved);
-  const currentTimeFormatted = `${String(simulatedTime.hours).padStart(2, '0')}:${String(simulatedTime.minutes).padStart(2, '0')}`;
+  const canSubmit = !isLoadingData && !isCurrentHoliday && !isSubmitting && (isDirty || !isSaved);
 
-  // Live day counts for summary rail
   const currentDayMap = attendanceData[selectedDateStr] || {};
   const presentCount = students.filter((s) => currentDayMap[s.id] === 'pre').length;
   const absentCount = students.filter((s) => currentDayMap[s.id] === 'ab').length;
   const odCount = students.filter((s) => currentDayMap[s.id] === 'od').length;
-  const unmarkedCount = students.length - (presentCount + absentCount + odCount);
+  const unmarkedCount = Math.max(0, students.length - (presentCount + absentCount + odCount));
 
   return (
     <AppShell
       activeNav="attendance"
-      teacherName={classDetails.teacherName || 'Swarnamugi Mam'}
+      teacherName={user.name || classDetails.teacherName || 'Swarnamugi Mam'}
       classLabel={`Class ${classDetails.name}-${classDetails.section}`}
-      onSwitchPortal={() => setView('login')}
+      onSwitchPortal={handleSignOut}
     >
-      {/* Top Bar + Charcoal Week Strip */}
       <DashboardHeader
         availableDates={availableDates}
         selectedDateStr={selectedDateStr}
         onSelectDate={setSelectedDateStr}
         isDayPending={isDayPending}
         formatDate={formatLocalDate}
-        simulatedTime={simulatedTime}
-        isPastCutoff={isPastCutoff}
-        isSimulationActive={isSimulationActive}
-        onSetTime={(time) => {
-          setIsSimulationActive(true);
-          setSimulatedTime(time);
-        }}
-        onResetToLive={() => {
-          setIsSimulationActive(false);
-          setSimulatedTime(getSystemTime());
-        }}
+        onSignOut={handleSignOut}
       />
+
+      {/* Offline / Server Error Banner */}
+      {offlineError && (
+        <div className="p-gutter-lg rounded-xl bg-brand-coral text-on-brand-coral flex flex-wrap items-center justify-between gap-gutter-md">
+          <div className="flex items-center gap-gutter-md">
+            <AlertCircle size={20} className="shrink-0" />
+            <div>
+              <p className="text-sm font-semibold">Server Offline — Changes Not Saved</p>
+              <p className="text-xs opacity-90">{offlineError}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={loadAllInitialData}
+            className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full bg-brand-charcoal text-on-brand-charcoal text-xs font-semibold hover:bg-light-primary transition-colors"
+          >
+            <RefreshCw size={13} /> Retry
+          </button>
+        </div>
+      )}
 
       {/* Toast Notification */}
       {notification && (
@@ -358,18 +343,8 @@ export default function AttendanceApp() {
 
       {/* 12-Column Content Grid */}
       <div className="grid grid-cols-12 gap-gutter-xl lg:gap-gutter-2xl items-start">
-        {/* Left 8 Columns: Status + Actions + Student Register */}
         <section className="col-span-12 lg:col-span-8 flex flex-col gap-gutter-lg">
-          <StatusBanner
-            isPastCutoff={isPastCutoff}
-            isHoliday={isCurrentHoliday}
-            currentTimeFormatted={currentTimeFormatted}
-            isSimulated={isSimulationActive}
-            onUnlockSimulation={() => {
-              setIsSimulationActive(true);
-              setSimulatedTime({ hours: 9, minutes: 30 });
-            }}
-          />
+          <StatusBanner isHoliday={isCurrentHoliday} />
 
           {/* Quick Actions Toolbar */}
           <div className="rounded-xl bg-light-surface-container-lowest p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
@@ -385,10 +360,9 @@ export default function AttendanceApp() {
             <div className="flex flex-wrap items-center gap-gutter-sm">
               <button
                 type="button"
-                disabled={isPastCutoff || isCurrentHoliday}
+                disabled={isCurrentHoliday || students.length === 0}
                 onClick={handleMarkAllPresent}
                 className="inline-flex items-center gap-gutter-xs px-gutter-lg py-gutter-sm rounded-full text-xs font-semibold bg-success text-on-success hover:opacity-90 transition-opacity duration-state-change disabled:opacity-45 disabled:cursor-not-allowed"
-                title="Mark all students Present"
               >
                 <CheckCheck size={14} /> All present
               </button>
@@ -401,7 +375,6 @@ export default function AttendanceApp() {
                     ? 'bg-warning text-on-warning'
                     : 'bg-brand-stone text-on-brand-stone hover:bg-light-surface-container-high'
                 }`}
-                title={isCurrentHoliday ? 'Click to resume instructional day' : 'Mark as Holiday / Off Day'}
               >
                 <CalendarOff size={14} />
                 {isCurrentHoliday ? 'Holiday active' : 'Holiday / Off day'}
@@ -409,7 +382,7 @@ export default function AttendanceApp() {
             </div>
           </div>
 
-          {/* Student List with Holiday Overlay & Loading Skeletons */}
+          {/* Student List */}
           <div className="relative">
             {isLoadingData ? (
               <div className="space-y-gutter-md">
@@ -460,7 +433,7 @@ export default function AttendanceApp() {
                   <StudentList
                     students={students}
                     currentAttendance={currentDayMap}
-                    isPastCutoff={isPastCutoff || isCurrentHoliday}
+                    isPastCutoff={isCurrentHoliday}
                     onMarkAttendance={handleMarkAttendance}
                   />
                 </div>
@@ -477,8 +450,6 @@ export default function AttendanceApp() {
               className={`w-full rounded-full py-gutter-lg px-gutter-xl font-label text-base font-semibold transition-colors duration-state-change flex items-center justify-center gap-gutter-sm ${
                 isCurrentHoliday
                   ? 'bg-brand-stone text-light-on-surface-variant cursor-not-allowed'
-                  : isPastCutoff
-                  ? 'bg-brand-stone text-light-on-surface-variant cursor-not-allowed'
                   : isSubmitting
                   ? 'bg-light-primary text-light-on-primary cursor-wait opacity-90'
                   : isSaved && !isDirty
@@ -492,9 +463,7 @@ export default function AttendanceApp() {
                   <span>School closed — attendance not required</span>
                 </>
               ) : isSubmitting ? (
-                <span>Submitting to database...</span>
-              ) : isPastCutoff ? (
-                <span>Attendance locked (&gt; 09:45 AM)</span>
+                <span>Submitting to Central Memory...</span>
               ) : isSaved && !isDirty ? (
                 <>
                   <Check size={18} />
