@@ -48,18 +48,20 @@ async function main() {
   console.log('🌱 Seeding CGS Hub Central Memory pitch data (idempotent)...');
 
   const adminPasswordHash = await bcrypt.hash('Admin@CGS2026', 10);
-  const teacherPasswordHash = await bcrypt.hash('Teacher@CGS2026', 10);
+  const teacherPasswordHash = await bcrypt.hash('PASS26', 10);
   const studentPasswordHash = await bcrypt.hash('Student@CGS2026', 10);
 
   // 1. Seed Master Admin user
   await prisma.user.upsert({
     where: { email: 'admin@cgs.edu' },
     update: {
+      loginId: 'ADM01',
       name: 'Master Admin',
       role: Role.ADMIN,
       password: adminPasswordHash,
     },
     create: {
+      loginId: 'ADM01',
       email: 'admin@cgs.edu',
       password: adminPasswordHash,
       name: 'Master Admin',
@@ -92,12 +94,14 @@ async function main() {
   await prisma.user.upsert({
     where: { email: 'teacher.11c@cgs.edu' },
     update: {
+      loginId: 'TCH11C',
       name: teacher11C.name,
       role: Role.TEACHER,
       teacherId: teacher11C.id,
       password: teacherPasswordHash,
     },
     create: {
+      loginId: 'TCH11C',
       email: 'teacher.11c@cgs.edu',
       password: teacherPasswordHash,
       name: teacher11C.name,
@@ -106,7 +110,34 @@ async function main() {
     },
   });
 
-  // 3. Seed Students 11c01..11c05 (users, academics, achievements, vault items)
+  // 3. Seed Student users for all 40 students (11c01..11c40 -> loginId 11C01..11C40)
+  const allRolls = Array.from({ length: 40 }, (_, i) => `11c${String(i + 1).padStart(2, '0')}`);
+  for (const roll of allRolls) {
+    const student = await prisma.student.findUnique({ where: { rollNumber: roll } });
+    if (!student) continue;
+    const email = `${roll}@cgs.edu`;
+    const loginId = roll.toUpperCase();
+    await prisma.user.upsert({
+      where: { email },
+      update: {
+        loginId,
+        name: student.name,
+        role: Role.STUDENT,
+        studentId: student.id,
+        password: studentPasswordHash,
+      },
+      create: {
+        loginId,
+        email,
+        password: studentPasswordHash,
+        name: student.name,
+        role: Role.STUDENT,
+        studentId: student.id,
+      },
+    });
+  }
+
+  // 4. Seed rich demo Academics, Achievements, and Vault Items for 11c01..11c05
   const demoRolls = ['11c01', '11c02', '11c03', '11c04', '11c05'];
 
   for (const roll of demoRolls) {
@@ -115,24 +146,6 @@ async function main() {
       console.warn(`⚠️ Student ${roll} not found in database — skipping student-linked seed.`);
       continue;
     }
-
-    const email = `${roll}@cgs.edu`;
-    await prisma.user.upsert({
-      where: { email },
-      update: {
-        name: student.name,
-        role: Role.STUDENT,
-        studentId: student.id,
-        password: studentPasswordHash,
-      },
-      create: {
-        email,
-        password: studentPasswordHash,
-        name: student.name,
-        role: Role.STUDENT,
-        studentId: student.id,
-      },
-    });
 
     // Academic records ("Term 1 - 2026")
     const subjects = SUBJECT_DATA[roll] || [];

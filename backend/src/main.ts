@@ -46,7 +46,7 @@ async function bootstrap() {
     origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-simulated-time', 'Accept', 'x-requested-with'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'x-requested-with'],
   });
 
   // Enable DTO validation pipeline

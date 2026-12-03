@@ -10,7 +10,7 @@
     "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",
     "build:backend": "npm --prefix backend install --include=dev && npm --prefix backend run build",
     "build:netlify": "npm --prefix frontend install && npm --prefix frontend run build && node scripts/copy-next.js",
-    "build": "npm --prefix backend install --include=dev && npm --prefix backend run build && npm --prefix frontend install && npm --prefix frontend run build && node scripts/copy-next.js",
+    "build": "npm --prefix backend install --include=dev && npm --prefix backend run build && npm --prefix frontend install --include=dev && npm --prefix frontend run build && node scripts/copy-next.js",
     "start": "node backend/dist/main.js",
     "start:prod": "node backend/dist/main.js",
     "build:all": "npm run build:backend && npm run build:frontend",
